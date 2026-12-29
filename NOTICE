@@ -1,0 +1,12 @@
+bnidp/rust-app-template
+
+This template is adapted from https://github.com/homelab-selfuryon/rust-app-template, licensed
+under the Apache License 2.0 (see LICENSE). The upstream copyright and license are kept.
+
+Changes: Nix, devenv and CUE are removed; tools and tasks come from mise (mise.toml, lefthook.yml);
+the rust-toolchain.toml is replaced by the Rust version in mise.toml; deploy/deploy.cue is replaced
+by Helm values (deploy/values*.yaml) for charts/app; the workflows call the reusable workflows of
+bnidp/.github, and release-please starts the release itself instead of using octo-sts; the
+ServiceAccount-token authentication (src/auth) and the secret-file reader (src/secrets.rs) are
+removed because they depended on the CUE wiring; every setting is required and has no default; the
+binary is always called `app`; the Containerfile base images are re-pinned.
