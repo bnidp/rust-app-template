@@ -1,0 +1,25 @@
+name: Release
+
+# A tag v* releases: bnidp/.github (app-release.yaml) builds, scans, signs and tags the image;
+# Kargo discovers it. The tag comes from release-please.yaml, which starts this workflow itself
+# because a tag created with the workflow token does not trigger `push`. Starting it by hand from
+# a tag (`gh workflow run release.yaml --ref vX.Y.Z`) is the same path; app-release refuses any
+# ref that is not a `v*` tag on main.
+# REPLACE-WITH-SHA: see ci.yaml.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  release:
+    # Not in the template itself: it is not an app.
+    if: ${{ !github.event.repository.is_template }}
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: bnidp/.github/.github/workflows/app-release.yaml@0000000000000000000000000000000000000000 # v0.0.0

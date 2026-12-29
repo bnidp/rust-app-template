@@ -1,0 +1,27 @@
+name: CI
+
+# Thin caller: the logic is in bnidp/.github.
+# REPLACE-WITH-SHA: the all-zero SHA below is a placeholder until bnidp/.github is published;
+# replace it with the commit of its release (Renovate keeps it current afterwards).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust-ci:
+    permissions:
+      contents: read
+    uses: bnidp/.github/.github/workflows/rust-ci.yaml@0000000000000000000000000000000000000000 # v0.0.0
+
+  lint-workflows:
+    permissions:
+      contents: read
+    uses: bnidp/.github/.github/workflows/lint-workflows.yaml@0000000000000000000000000000000000000000 # v0.0.0
