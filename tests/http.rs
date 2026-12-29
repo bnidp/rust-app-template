@@ -9,8 +9,8 @@ use axum::{
     http::{Request, StatusCode},
 };
 use http_body_util::BodyExt;
-use rust_app_template::{AppState, routes};
 use serde_json::Value;
+use service::{AppState, routes};
 use tower::ServiceExt;
 
 async fn get(app: &Router, uri: &str) -> Result<(StatusCode, String)> {

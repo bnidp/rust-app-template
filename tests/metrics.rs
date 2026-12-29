@@ -9,7 +9,7 @@ use axum::{
     http::{Request, StatusCode},
 };
 use http_body_util::BodyExt;
-use rust_app_template::{AppState, metrics, routes};
+use service::{AppState, metrics, routes};
 use tower::ServiceExt;
 
 #[tokio::test]

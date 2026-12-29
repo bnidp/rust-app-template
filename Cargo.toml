@@ -1,13 +1,13 @@
 [package]
-name = "rust-app-template"
+# Not the name of the app: that is the repository's, and nothing in here repeats it.
+name = "service"
 version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
 publish = false
 description = "A Rust service for the bnidp platform"
 
-# The binary is always `app`, whatever the package is called: the Containerfile does not change on
-# rename.
+# Named `app` in every repository, because the Containerfile copies it by that name.
 [[bin]]
 name = "app"
 path = "src/main.rs"
