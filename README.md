@@ -27,13 +27,14 @@ mise run fmt
 mise run image    # linux/arm64 image <directory>:dev
 ```
 
-## After "Use this template"
+## A new app
 
-1. Rename the package in `Cargo.toml` and the crate in `src/main.rs` and `tests/*.rs`
-   (`rust_app_template`), then `cargo update --workspace`. The binary stays `app`.
-2. Set `@bnidp/<team>` in `.github/CODEOWNERS`.
-3. Add the app to the catalog of `bnidp/platform`; the repository name is the app name.
-4. Settings > Actions > General: allow GitHub Actions to create pull requests (release-please).
+Nothing in here has to be renamed. The platform creates the repository from this template when an app
+enters its [catalog](https://github.com/bnidp/platform/blob/main/docs/onboarding.md): it sets the settings,
+the label `preview` and `.github/CODEOWNERS`, which this template therefore does not have. The name of the
+app is the name of the repository. The crate is called `service` in every app; rename it if you like.
+
+Replace this README with your own.
 
 ## Delivery
 

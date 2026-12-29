@@ -4,7 +4,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
-use rust_app_template::{AppState, config::Config, metrics, routes};
+use service::{AppState, config::Config, metrics, routes};
 use tokio::{
     net::TcpListener,
     signal::{self, unix::SignalKind},
