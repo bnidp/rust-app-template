@@ -28,4 +28,4 @@ jobs:
       contents: read
       packages: write
       id-token: write
-    uses: bnidp/.github/.github/workflows/app-preview.yaml@9a4d88e0d63d0efd80a4990630231e0d1665d2d7 # v0.1.0
+    uses: bnidp/.github/.github/workflows/app-preview.yaml@2b8223a6d6dfe3ba9426637be5a44d44641a13c2 # v0.2.0

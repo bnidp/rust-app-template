@@ -18,9 +18,9 @@ jobs:
   rust-ci:
     permissions:
       contents: read
-    uses: bnidp/.github/.github/workflows/rust-ci.yaml@9a4d88e0d63d0efd80a4990630231e0d1665d2d7 # v0.1.0
+    uses: bnidp/.github/.github/workflows/rust-ci.yaml@2b8223a6d6dfe3ba9426637be5a44d44641a13c2 # v0.2.0
 
   lint-workflows:
     permissions:
       contents: read
-    uses: bnidp/.github/.github/workflows/lint-workflows.yaml@9a4d88e0d63d0efd80a4990630231e0d1665d2d7 # v0.1.0
+    uses: bnidp/.github/.github/workflows/lint-workflows.yaml@2b8223a6d6dfe3ba9426637be5a44d44641a13c2 # v0.2.0
