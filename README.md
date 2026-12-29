@@ -12,7 +12,7 @@ callers. Adapted from the Rust template of
 |---|---|
 | `src/` | The service. `config.rs`: every setting is a required environment variable. `routes.rs`: `/healthz`, `/readyz`, `/v1/hello`. `metrics.rs`: `/metrics` on `METRICS_PORT` only. |
 | `Containerfile` | Multi-stage: Rust build stage, `gcr.io/distroless/cc-debian13:nonroot`, both pinned by digest, user 65532. |
-| `deploy/values.yaml`, `values-{preview,staging,prod}.yaml` | Values of `charts/app` (chartpack values under `app`). No image tag, host or platform label: the platform provides them. |
+| `deploy/values.yaml`, `values-{preview,staging,prod}.yaml` | Values of [`charts/app`](https://github.com/bnidp/platform/blob/main/charts/app/README.md). No image tag, host or platform label: the platform provides them. |
 | `mise.toml` | Tools and the tasks `dev`, `test`, `lint`, `fmt`, `image`. |
 | `.github/workflows/` | `ci`, `preview`, `release` call the reusable workflows of `bnidp/.github`; `release-please` makes release PRs and starts `release`. |
 

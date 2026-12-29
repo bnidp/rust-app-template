@@ -1,4 +1,3 @@
-app:
-  workloads:
-    rollout:
-      replicaCount: 1
+workloads:
+  rollout:
+    replicaCount: 1
