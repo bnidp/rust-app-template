@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+#MISE description="The Rust version of mise.toml and of the Containerfile build stage are the same"
+set -euo pipefail
+
+mise_version=$(sed -n 's/^rust = {.*version = "\([^"]*\)".*/\1/p' mise.toml)
+image_version=$(sed -n 's/^FROM rust:\([0-9.]*\)-slim-trixie@.*/\1/p' Containerfile)
+
+if [[ -z "$mise_version" || -z "$image_version" ]]; then
+  echo "cannot read the Rust version: mise.toml has '${mise_version}', Containerfile has '${image_version}'" >&2
+  exit 1
+fi
+if [[ "$mise_version" != "$image_version" ]]; then
+  echo "Rust ${mise_version} in mise.toml but ${image_version} in the Containerfile build stage" >&2
+  exit 1
+fi

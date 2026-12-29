@@ -1,0 +1,6 @@
+pre-commit:
+  commands:
+    lint:
+      run: mise run lint
+    lint-workflows:
+      run: mise run lint:workflows
