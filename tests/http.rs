@@ -1,0 +1,48 @@
+//! The HTTP surface, through the router without a socket.
+
+use std::{sync::atomic::Ordering, time::Duration};
+
+use anyhow::Result;
+use axum::{
+    Router,
+    body::Body,
+    http::{Request, StatusCode},
+};
+use http_body_util::BodyExt;
+use rust_app_template::{AppState, routes};
+use serde_json::Value;
+use tower::ServiceExt;
+
+async fn get(app: &Router, uri: &str) -> Result<(StatusCode, String)> {
+    let res = app
+        .clone()
+        .oneshot(Request::builder().uri(uri).body(Body::empty())?)
+        .await?;
+    let status = res.status();
+    let bytes = res.into_body().collect().await?.to_bytes();
+    Ok((status, String::from_utf8(bytes.to_vec())?))
+}
+
+#[tokio::test]
+async fn health_and_readiness() -> Result<()> {
+    let state = AppState::new();
+    let app = routes::router(state.clone(), Duration::from_secs(5));
+    assert_eq!(get(&app, "/healthz").await?.0, StatusCode::OK);
+    assert_eq!(get(&app, "/readyz").await?.0, StatusCode::OK);
+    state.ready.store(false, Ordering::Relaxed);
+    assert_eq!(
+        get(&app, "/readyz").await?.0,
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    assert_eq!(get(&app, "/healthz").await?.0, StatusCode::OK);
+    Ok(())
+}
+
+#[tokio::test]
+async fn example_route() -> Result<()> {
+    let app = routes::router(AppState::new(), Duration::from_secs(5));
+    let (status, body) = get(&app, "/v1/hello").await?;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(serde_json::from_str::<Value>(&body)?["message"], "hello");
+    Ok(())
+}
