@@ -5,7 +5,6 @@ name: Release
 # because a tag created with the workflow token does not trigger `push`. Starting it by hand from
 # a tag (`gh workflow run release.yaml --ref vX.Y.Z`) is the same path; app-release refuses any
 # ref that is not a `v*` tag on main.
-# REPLACE-WITH-SHA: see ci.yaml.
 
 on:
   push:
@@ -22,4 +21,4 @@ jobs:
       contents: read
       packages: write
       id-token: write
-    uses: bnidp/.github/.github/workflows/app-release.yaml@0000000000000000000000000000000000000000 # v0.0.0
+    uses: bnidp/.github/.github/workflows/app-release.yaml@9a4d88e0d63d0efd80a4990630231e0d1665d2d7 # v0.1.0

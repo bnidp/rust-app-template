@@ -32,21 +32,8 @@ mise run image    # linux/arm64 image <directory>:dev
 1. Rename the package in `Cargo.toml` and the crate in `src/main.rs` and `tests/*.rs`
    (`rust_app_template`), then `cargo update --workspace`. The binary stays `app`.
 2. Set `@bnidp/<team>` in `.github/CODEOWNERS`.
-3. Replace the placeholder SHA of the reusable workflows (below).
-4. Add the app to the catalog of `bnidp/platform`; the repository name is the app name.
-5. Settings > Actions > General: allow GitHub Actions to create pull requests (release-please).
-
-### Placeholders to replace
-
-`bnidp/.github` is not published yet, so every call of its reusable workflows pins the all-zero SHA
-`0000000000000000000000000000000000000000 # v0.0.0`. Replace SHA and version comment with the commit
-and tag of the published `bnidp/.github` in:
-
-- `.github/workflows/ci.yaml` (`rust-ci.yaml`, `lint-workflows.yaml`)
-- `.github/workflows/preview.yaml` (`app-preview.yaml`)
-- `.github/workflows/release.yaml` (`app-release.yaml`)
-
-Renovate keeps them current afterwards.
+3. Add the app to the catalog of `bnidp/platform`; the repository name is the app name.
+4. Settings > Actions > General: allow GitHub Actions to create pull requests (release-please).
 
 ## Delivery
 
