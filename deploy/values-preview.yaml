@@ -1,0 +1,4 @@
+app:
+  workloads:
+    rollout:
+      replicaCount: 1
