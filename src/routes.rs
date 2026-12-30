@@ -1,23 +1,35 @@
 use std::{sync::atomic::Ordering, time::Duration};
 
-use axum::{Json, Router, extract::State, http::StatusCode, middleware, routing::get};
+use axum::{
+    Json, Router,
+    extract::{DefaultBodyLimit, State},
+    http::StatusCode,
+    middleware,
+    routing::get,
+};
+use serde::Deserialize;
 use serde_json::{Value, json};
-use tower_http::{timeout::TimeoutLayer, trace::TraceLayer};
+use tower_http::timeout::TimeoutLayer;
 
 use crate::{AppState, metrics};
+
+/// A larger body is refused with 413.
+const MAX_BODY_BYTES: usize = 1 << 20;
 
 /// All routes. `/healthz` and `/readyz` are for the kubelet; replace `/v1/hello` with the app's own.
 pub fn router(state: AppState, request_timeout: Duration) -> Router {
     Router::new()
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
-        .route("/v1/hello", get(hello))
-        .route_layer(middleware::from_fn(metrics::track))
-        .layer(TraceLayer::new_for_http())
+        .route("/v1/hello", get(hello).post(greet))
+        .fallback(not_found)
+        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
+        // 503, not 408: the app was too slow, and a canary has to see that.
         .layer(TimeoutLayer::with_status_code(
-            StatusCode::REQUEST_TIMEOUT,
+            StatusCode::SERVICE_UNAVAILABLE,
             request_timeout,
         ))
+        .layer(middleware::from_fn(metrics::track))
         .with_state(state)
 }
 
@@ -35,6 +47,20 @@ async fn readyz(State(state): State<AppState>) -> (StatusCode, &'static str) {
     }
 }
 
+async fn not_found() -> (StatusCode, Json<Value>) {
+    (StatusCode::NOT_FOUND, Json(json!({ "error": "not found" })))
+}
+
 async fn hello() -> Json<Value> {
     Json(json!({ "message": "hello" }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Greeting {
+    name: String,
+}
+
+async fn greet(Json(greeting): Json<Greeting>) -> Json<Value> {
+    Json(json!({ "message": format!("hello {}", greeting.name) }))
 }

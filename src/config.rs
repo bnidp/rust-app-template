@@ -1,8 +1,11 @@
 //! Settings from environment variables. Every one is required: a missing or malformed value stops
 //! the start-up with the name of the variable, it is never replaced by a default. The values are in
 //! `deploy/values.yaml` for the cluster and in the `dev` task of `mise.toml` for a laptop.
+//!
+//! Any of them can come from a file instead: `<NAME>_FILE` names it. Use that for secrets, and never
+//! put a secret into an error.
 
-use std::{fmt::Display, str::FromStr, time::Duration};
+use std::{fmt::Display, fs, str::FromStr, time::Duration};
 
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -21,8 +24,16 @@ pub struct Config {
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ConfigError {
-    #[error("environment variable {name} is not set")]
+    #[error("environment variable {name} is not set, and neither is {name}_FILE")]
     Missing { name: &'static str },
+    #[error("both {name} and {name}_FILE are set")]
+    Ambiguous { name: &'static str },
+    #[error("cannot read {path:?}, which {name}_FILE names: {reason}")]
+    File {
+        name: &'static str,
+        path: String,
+        reason: String,
+    },
     #[error("environment variable {name}={value:?} is invalid: {reason}")]
     Invalid {
         name: &'static str,
@@ -59,7 +70,19 @@ fn require(
     get: &impl Fn(&str) -> Option<String>,
     name: &'static str,
 ) -> Result<String, ConfigError> {
-    get(name).ok_or(ConfigError::Missing { name })
+    match (get(name), get(&format!("{name}_FILE"))) {
+        (Some(value), None) => Ok(value),
+        (None, Some(path)) => match fs::read_to_string(&path) {
+            Ok(content) => Ok(content.trim_end_matches(['\r', '\n']).to_owned()),
+            Err(e) => Err(ConfigError::File {
+                name,
+                path,
+                reason: e.to_string(),
+            }),
+        },
+        (None, None) => Err(ConfigError::Missing { name }),
+        (Some(_), Some(_)) => Err(ConfigError::Ambiguous { name }),
+    }
 }
 
 fn parse<T>(get: &impl Fn(&str) -> Option<String>, name: &'static str) -> Result<T, ConfigError>
@@ -123,6 +146,31 @@ mod tests {
             config(&pairs),
             Err(ConfigError::Invalid { name: "PORT", .. })
         ));
+    }
+
+    #[test]
+    fn a_value_can_come_from_a_file() -> std::io::Result<()> {
+        let path = std::env::temp_dir().join(format!("service-config-{}", std::process::id()));
+        fs::write(&path, "warn\n")?;
+        let file = path.to_string_lossy().into_owned();
+        let mut pairs: Vec<_> = ALL.into_iter().filter(|(k, _)| *k != "LOG_LEVEL").collect();
+        pairs.push(("LOG_LEVEL_FILE", &file));
+        let level = config(&pairs).map(|c| c.log_level);
+        pairs.push(("LOG_LEVEL", "info"));
+        let both = config(&pairs).err();
+        fs::remove_file(&path)?;
+        let unreadable = config(&pairs[..pairs.len() - 1]).err();
+
+        assert_eq!(level, Ok("warn".to_owned()));
+        assert_eq!(both, Some(ConfigError::Ambiguous { name: "LOG_LEVEL" }));
+        assert!(matches!(
+            unreadable,
+            Some(ConfigError::File {
+                name: "LOG_LEVEL",
+                ..
+            })
+        ));
+        Ok(())
     }
 
     #[test]
