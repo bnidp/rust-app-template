@@ -41,6 +41,14 @@ app is the name of the repository. The crate is called `service` in every app; r
 Replace this README with your own. When `/v1/hello` goes, give the task `conformance` in `mise.toml` another
 request of the app.
 
+## Traces
+
+Every request but the probes has a span, and its lines in the log have the `trace_id`. The platform says where spans go
+(`OTEL_EXPORTER_OTLP_ENDPOINT`); without that, as on a laptop, there are none. `src/traces.rs` makes them.
+When the app calls another one, hand the trace on, as `Call` of
+[a demo app](https://github.com/bnidp/demo-apps/blob/main/apps/notifier/src/traces.rs) does.
+[Traces on the platform](https://github.com/bnidp/platform/blob/main/docs/contracts.md#traces).
+
 ## Delivery
 
 - **Pull request**: `ci.yaml` runs `app-ci` (lint, tests, a render of `deploy/`, conformance) and `lint-workflows`. With the label `preview` (branches

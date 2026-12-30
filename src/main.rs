@@ -5,7 +5,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
-use service::{AppState, config::Config, metrics, routes};
+use service::{AppState, config::Config, metrics, routes, traces};
 use tokio::{
     net::TcpListener,
     signal::{self, unix::SignalKind},
@@ -42,9 +42,12 @@ fn logs(filter: EnvFilter) -> impl Subscriber + Send + Sync {
 
 async fn run() -> Result<()> {
     let config = Config::from_env().context("reading the configuration")?;
-    let filter = EnvFilter::try_new(&config.log_level)
+    // Its lines about lost spans have no message. The exporter writes one for every failure.
+    let filter = EnvFilter::try_new(format!("{},opentelemetry_sdk=off", config.log_level))
         .with_context(|| format!("LOG_LEVEL={:?}", config.log_level))?;
     set_global_default(logs(filter)).context("installing the logger")?;
+
+    let spans = traces::start(std::env::var("OTEL_EXPORTER_OTLP_ENDPOINT").ok());
 
     // Installed before serving: a failure here stops the start-up.
     let mut sigterm =
@@ -93,6 +96,9 @@ async fn run() -> Result<()> {
             bail!("the metrics listener stopped");
         }
         () = drain_overdue => bail!("requests were still open {:?} after the drain began", config.request_timeout),
+    }
+    if let Some(spans) = spans {
+        traces::stop(&spans);
     }
     tracing::info!("stopped");
     Ok(())
