@@ -21,4 +21,4 @@ jobs:
       contents: read
       packages: write
       id-token: write
-    uses: bnidp/.github/.github/workflows/app-release.yaml@7f794cf5a56936dcc185f4f607ea346b0b09e38c # v0.3.0
+    uses: bnidp/.github/.github/workflows/app-release.yaml@c0d7fbe5abb3a8917d74e5c61773caa011188d6e # v0.4.0
