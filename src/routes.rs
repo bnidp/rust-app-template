@@ -2,9 +2,10 @@ use std::{sync::atomic::Ordering, time::Duration};
 
 use axum::{
     Json, Router,
-    extract::{DefaultBodyLimit, State},
-    http::StatusCode,
-    middleware,
+    extract::{DefaultBodyLimit, Request, State},
+    http::{HeaderValue, StatusCode, header::CONNECTION},
+    middleware::{self, Next},
+    response::Response,
     routing::get,
 };
 use serde::Deserialize;
@@ -29,8 +30,23 @@ pub fn router(state: AppState, request_timeout: Duration) -> Router {
             StatusCode::SERVICE_UNAVAILABLE,
             request_timeout,
         ))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            leave_while_draining,
+        ))
         .layer(middleware::from_fn(metrics::track))
         .with_state(state)
+}
+
+/// Once the app shuts down a connection ends with its answer, so that clients that keep theirs, like
+/// the gateway, are gone before the listener is.
+async fn leave_while_draining(State(state): State<AppState>, req: Request, next: Next) -> Response {
+    let mut res = next.run(req).await;
+    if !state.ready.load(Ordering::Relaxed) {
+        res.headers_mut()
+            .insert(CONNECTION, HeaderValue::from_static("close"));
+    }
+    res
 }
 
 /// Liveness: the process answers.

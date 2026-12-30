@@ -39,6 +39,22 @@ async fn health_and_readiness() -> Result<()> {
 }
 
 #[tokio::test]
+async fn connections_end_with_their_answer_while_draining() -> Result<()> {
+    let state = AppState::new();
+    let app = routes::router(state.clone(), Duration::from_secs(5));
+    for (ready, connection) in [(true, None), (false, Some("close"))] {
+        state.ready.store(ready, Ordering::Relaxed);
+        for uri in ["/readyz", "/v1/hello", "/no-such-route"] {
+            let request = Request::builder().uri(uri).body(Body::empty())?;
+            let res = app.clone().oneshot(request).await?;
+            let got = res.headers().get("connection").map(|v| v.to_str());
+            assert_eq!(got.transpose()?, connection, "{uri}");
+        }
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn example_route() -> Result<()> {
     let app = routes::router(AppState::new(), Duration::from_secs(5));
     let (status, body) = get(&app, "/v1/hello").await?;

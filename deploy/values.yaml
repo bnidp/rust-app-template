@@ -30,13 +30,10 @@ containers:
           path: /readyz
           port: http
         periodSeconds: 5
-    # Requests and a memory limit, no CPU limit.
+    # Memory is requested and the limit. CPU has no limit.
     resources:
-      requests:
-        cpu: 25m
-        memory: 32Mi
-      limits:
-        memory: 64Mi
+      cpu: 25m
+      memory: 64Mi
     securityContext:
       runAsNonRoot: true
       readOnlyRootFilesystem: true
