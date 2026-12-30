@@ -4,7 +4,7 @@
 # linux/arm64. Both base images are pinned by digest; Renovate moves tag and digest together. The
 # Rust version of the build stage must equal the one of mise.toml (`mise run lint` checks it).
 
-FROM rust:1.100.1-slim-trixie@sha256:ad7ede69a91f2774ba938f9beeb7971568f056854f269b7be7b27cfb4d72062e AS build
+FROM rust:1.101.0-slim-trixie@sha256:80ef3a39857119e38e07dec5b547e64e0834a0454a94786fd3b4addf82d18f97 AS build
 WORKDIR /src
 # Only what the build needs; add a COPY here (and to .dockerignore) for files embedded at build time.
 COPY Cargo.toml Cargo.lock ./
