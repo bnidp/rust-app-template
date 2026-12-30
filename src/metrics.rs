@@ -19,6 +19,8 @@ use metrics_exporter_prometheus::{Matcher, PrometheusBuilder, PrometheusHandle};
 use tracing::Instrument;
 use uuid::Uuid;
 
+use crate::traces;
+
 /// Latency buckets of `http_request_duration_seconds`, in seconds.
 const BUCKETS: &[f64] = &[
     0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0,
@@ -51,8 +53,11 @@ pub async fn track(req: Request, next: Next) -> Response {
         .map_or_else(|| "unmatched".to_owned(), |p| p.as_str().to_owned());
     let method = method_label(req.method());
     let request_id = request_id(req.headers());
-    // Every line logged while the request is handled has the span with its ID, whatever LOG_LEVEL is.
-    let span = tracing::error_span!("request", request_id);
+    // A probe has none.
+    let trace = (!is_probe(&route)).then(|| traces::start_request(method, &route, req.headers()));
+    let trace_id = trace.as_ref().and_then(traces::trace_id);
+    // Every line logged while the request is handled has the span with its IDs, whatever LOG_LEVEL is.
+    let span = tracing::error_span!("request", request_id, trace_id);
     let res = next.run(req).instrument(span).await;
 
     let status = res.status().as_u16();
@@ -64,15 +69,26 @@ pub async fn track(req: Request, next: Next) -> Response {
     ];
     metrics::counter!("http_requests_total", &labels).increment(1);
     metrics::histogram!("http_request_duration_seconds", &labels).record(seconds);
+    if let Some(trace) = &trace {
+        traces::end_request(trace, status);
+    }
     // The path and the query are the client's and can hold secrets: only the template is logged.
     if status >= 500 && route != "/readyz" {
-        tracing::error!(request_id, method, route, status, seconds, "request");
-    } else if route == "/healthz" || route == "/readyz" {
+        tracing::error!(
+            request_id, trace_id, method, route, status, seconds, "request"
+        );
+    } else if is_probe(&route) {
         tracing::debug!(request_id, method, route, status, seconds, "request");
     } else {
-        tracing::info!(request_id, method, route, status, seconds, "request");
+        tracing::info!(
+            request_id, trace_id, method, route, status, seconds, "request"
+        );
     }
     res
+}
+
+fn is_probe(route: &str) -> bool {
+    route == "/healthz" || route == "/readyz"
 }
 
 /// HTTP allows any word as a method.
