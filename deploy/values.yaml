@@ -16,8 +16,9 @@ containers:
         value: info
       SHUTDOWN_DELAY_SECS:
         value: "5"
+      # With the delay above it has to fit in terminationGracePeriodSeconds, 30 unless set.
       REQUEST_TIMEOUT_SECS:
-        value: "30"
+        value: "20"
     healthChecks:
       liveness:
         httpGet:

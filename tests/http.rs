@@ -44,5 +44,18 @@ async fn example_route() -> Result<()> {
     let (status, body) = get(&app, "/v1/hello").await?;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(serde_json::from_str::<Value>(&body)?["message"], "hello");
+
+    let too_large = format!(r#"{{"name":"{}"}}"#, "a".repeat(1 << 20));
+    for (body, status) in [
+        (r#"{"name":"Ada"}"#, StatusCode::OK),
+        (r#"{""#, StatusCode::BAD_REQUEST),
+        (r#"{"name":1}"#, StatusCode::UNPROCESSABLE_ENTITY),
+        (&too_large, StatusCode::PAYLOAD_TOO_LARGE),
+    ] {
+        let request = Request::post("/v1/hello")
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_owned()))?;
+        assert_eq!(app.clone().oneshot(request).await?.status(), status);
+    }
     Ok(())
 }

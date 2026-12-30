@@ -15,10 +15,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  rust-ci:
+  app-ci:
     permissions:
       contents: read
-    uses: bnidp/.github/.github/workflows/rust-ci.yaml@2b8223a6d6dfe3ba9426637be5a44d44641a13c2 # v0.2.0
+    uses: bnidp/.github/.github/workflows/app-ci.yaml@7f794cf5a56936dcc185f4f607ea346b0b09e38c # v0.3.0
 
   lint-workflows:
     permissions:

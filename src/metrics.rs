@@ -10,11 +10,14 @@ use anyhow::{Context, Result};
 use axum::{
     Router,
     extract::{MatchedPath, Request},
+    http::{HeaderMap, Method},
     middleware::Next,
     response::Response,
     routing::get,
 };
 use metrics_exporter_prometheus::{Matcher, PrometheusBuilder, PrometheusHandle};
+use tracing::Instrument;
+use uuid::Uuid;
 
 /// Latency buckets of `http_request_duration_seconds`, in seconds.
 const BUCKETS: &[f64] = &[
@@ -38,24 +41,59 @@ pub fn router(handle: PrometheusHandle) -> Router {
     Router::new().route("/metrics", get(move || std::future::ready(handle.render())))
 }
 
-/// Middleware for the app's routes: `http_requests_total` and `http_request_duration_seconds` by
-/// method, route template and status. Added with `route_layer`, so unmatched paths (404) are not
-/// counted and cannot grow the label set.
+/// Around all routes and layers: counts, measures and logs every answer, also those of the layers.
+/// The labels are the method, the route template and the status, never what a client can make up.
 pub async fn track(req: Request, next: Next) -> Response {
     let start = Instant::now();
     let route = req
         .extensions()
         .get::<MatchedPath>()
-        .map_or_else(String::new, |p| p.as_str().to_owned());
-    let method = req.method().to_string();
-    let res = next.run(req).await;
+        .map_or_else(|| "unmatched".to_owned(), |p| p.as_str().to_owned());
+    let method = method_label(req.method());
+    let request_id = request_id(req.headers());
+    // Every line logged while the request is handled has the span with its ID, whatever LOG_LEVEL is.
+    let span = tracing::error_span!("request", request_id);
+    let res = next.run(req).instrument(span).await;
+
+    let status = res.status().as_u16();
+    let seconds = start.elapsed().as_secs_f64();
     let labels = [
-        ("method", method),
-        ("route", route),
-        ("status", res.status().as_u16().to_string()),
+        ("method", method.to_owned()),
+        ("route", route.clone()),
+        ("status", status.to_string()),
     ];
     metrics::counter!("http_requests_total", &labels).increment(1);
-    metrics::histogram!("http_request_duration_seconds", &labels)
-        .record(start.elapsed().as_secs_f64());
+    metrics::histogram!("http_request_duration_seconds", &labels).record(seconds);
+    // The path and the query are the client's and can hold secrets: only the template is logged.
+    if status >= 500 && route != "/readyz" {
+        tracing::error!(request_id, method, route, status, seconds, "request");
+    } else if route == "/healthz" || route == "/readyz" {
+        tracing::debug!(request_id, method, route, status, seconds, "request");
+    } else {
+        tracing::info!(request_id, method, route, status, seconds, "request");
+    }
     res
+}
+
+/// HTTP allows any word as a method.
+fn method_label(method: &Method) -> &'static str {
+    match *method {
+        Method::GET => "GET",
+        Method::HEAD => "HEAD",
+        Method::POST => "POST",
+        Method::PUT => "PUT",
+        Method::PATCH => "PATCH",
+        Method::DELETE => "DELETE",
+        Method::OPTIONS => "OPTIONS",
+        _ => "other",
+    }
+}
+
+/// The ID the gateway gave the request, or a new one when there is none fit for a log.
+fn request_id(headers: &HeaderMap) -> String {
+    headers
+        .get("x-request-id")
+        .and_then(|value| value.to_str().ok())
+        .filter(|id| (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_graphic()))
+        .map_or_else(|| Uuid::new_v4().to_string(), str::to_owned)
 }

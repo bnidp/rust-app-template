@@ -1,5 +1,6 @@
 use std::{
     net::{Ipv6Addr, SocketAddr},
+    process::ExitCode,
     sync::atomic::Ordering,
 };
 
@@ -8,21 +9,42 @@ use service::{AppState, config::Config, metrics, routes};
 use tokio::{
     net::TcpListener,
     signal::{self, unix::SignalKind},
+    sync::oneshot,
+    time::sleep,
+};
+use tracing::{
+    Subscriber,
+    subscriber::{set_global_default, with_default},
 };
 use tracing_subscriber::{EnvFilter, fmt};
 
 #[tokio::main]
-async fn main() -> Result<()> {
-    let config = Config::from_env().context("reading the configuration")?;
-    // JSON logs on stdout.
+async fn main() -> ExitCode {
+    let Err(e) = run().await else {
+        return ExitCode::SUCCESS;
+    };
+    // Whatever LOG_LEVEL is, or when it is what is wrong.
+    with_default(logs(EnvFilter::new("error")), || {
+        tracing::error!("{e:#}");
+    });
+    ExitCode::FAILURE
+}
+
+/// JSON lines on stdout, with `timestamp`, `level` and `message` at the top.
+fn logs(filter: EnvFilter) -> impl Subscriber + Send + Sync {
     fmt()
         .json()
-        .with_env_filter(
-            EnvFilter::try_new(&config.log_level)
-                .with_context(|| format!("LOG_LEVEL={:?}", config.log_level))?,
-        )
-        .with_current_span(false)
-        .init();
+        .with_env_filter(filter)
+        .flatten_event(true)
+        .with_span_list(false)
+        .finish()
+}
+
+async fn run() -> Result<()> {
+    let config = Config::from_env().context("reading the configuration")?;
+    let filter = EnvFilter::try_new(&config.log_level)
+        .with_context(|| format!("LOG_LEVEL={:?}", config.log_level))?;
+    set_global_default(logs(filter)).context("installing the logger")?;
 
     // Installed before serving: a failure here stops the start-up.
     let mut sigterm =
@@ -37,6 +59,7 @@ async fn main() -> Result<()> {
     let metrics_listener = bind(config.metrics_port).await?;
 
     let delay = config.shutdown_delay;
+    let (draining, drain_started) = oneshot::channel();
     let app_server = axum::serve(app_listener, app).with_graceful_shutdown(async move {
         tokio::select! {
             result = signal::ctrl_c() => {
@@ -48,8 +71,17 @@ async fn main() -> Result<()> {
         }
         tracing::info!("shutting down: not ready, draining");
         ready.store(false, Ordering::Relaxed);
-        tokio::time::sleep(delay).await;
+        sleep(delay).await;
+        // The receiver is gone only when the process ends anyway.
+        let _ = draining.send(());
     });
+    let drain_overdue = async move {
+        // An error means that the server stopped by itself: the branch for it decides.
+        if drain_started.await.is_err() {
+            std::future::pending::<()>().await;
+        }
+        sleep(config.request_timeout).await;
+    };
     let metrics_server = axum::serve(metrics_listener, metrics::router(metrics_handle));
 
     // The metrics listener stops with the process: scrapes need no draining. If it dies first the
@@ -60,6 +92,7 @@ async fn main() -> Result<()> {
             result.context("serving metrics")?;
             bail!("the metrics listener stopped");
         }
+        () = drain_overdue => bail!("requests were still open {:?} after the drain began", config.request_timeout),
     }
     tracing::info!("stopped");
     Ok(())

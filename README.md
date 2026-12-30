@@ -10,10 +10,10 @@ callers. Adapted from the Rust template of
 
 | Path | What |
 |---|---|
-| `src/` | The service. `config.rs`: every setting is a required environment variable. `routes.rs`: `/healthz`, `/readyz`, `/v1/hello`. `metrics.rs`: `/metrics` on `METRICS_PORT` only. |
+| `src/` | The service. `config.rs`: every setting is a required environment variable, or the file that `<NAME>_FILE` names. `routes.rs`: `/healthz`, `/readyz`, `/v1/hello`. `metrics.rs`: metrics, log line and request ID around all of them; `/metrics` on `METRICS_PORT` only. |
 | `Containerfile` | Multi-stage: Rust build stage, `gcr.io/distroless/cc-debian13:nonroot`, both pinned by digest, user 65532. |
 | `deploy/values.yaml`, `values-{preview,staging,prod}.yaml` | Values of [`charts/app`](https://github.com/bnidp/platform/blob/main/charts/app/README.md). No image tag, host or platform label: the platform provides them. |
-| `mise.toml` | Tools and the tasks `dev`, `test`, `lint`, `fmt`, `image`. |
+| `mise.toml` | Tools and the tasks `dev`, `test`, `lint`, `fmt`, `image`, `conformance`. |
 | `.github/workflows/` | `ci`, `preview`, `release` call the reusable workflows of `bnidp/.github`; `release-please` makes release PRs and starts `release`. |
 
 ## Development
@@ -25,6 +25,7 @@ mise run test
 mise run lint     # rustfmt, clippy -D warnings, cargo-deny, toolchain match with the Containerfile
 mise run fmt
 mise run image    # linux/arm64 image <directory>:dev
+mise run conformance  # the image, run as the platform runs it; needs docker
 ```
 
 ## A new app
@@ -34,11 +35,12 @@ enters its [catalog](https://github.com/bnidp/platform/blob/main/docs/onboarding
 the label `preview` and `.github/CODEOWNERS`, which this template therefore does not have. The name of the
 app is the name of the repository. The crate is called `service` in every app; rename it if you like.
 
-Replace this README with your own.
+Replace this README with your own. When `/v1/hello` goes, give the task `conformance` in `mise.toml` another
+request of the app.
 
 ## Delivery
 
-- **Pull request**: `ci.yaml` runs `rust-ci` and `lint-workflows`. With the label `preview` (branches
+- **Pull request**: `ci.yaml` runs `app-ci` (lint, tests, a render of `deploy/`, conformance) and `lint-workflows`. With the label `preview` (branches
   of this repository only), `preview.yaml` builds and signs `ghcr.io/bnidp/<app>:pr-<n>-<head sha>`.
 - **main**: release-please opens a release PR. Merging it creates the tag `v<version>` and starts
   `release.yaml`.

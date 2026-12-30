@@ -17,9 +17,19 @@ async fn requests_are_counted_by_route_template() -> Result<()> {
     let handle = metrics::install()?;
     let app = routes::router(AppState::new(), Duration::from_secs(5));
 
-    for uri in ["/healthz", "/healthz", "/v1/hello", "/no-such-route"] {
+    for (method, uri) in [
+        ("GET", "/healthz"),
+        ("GET", "/healthz"),
+        ("GET", "/v1/hello"),
+        ("BREW", "/no-such-route"),
+    ] {
         app.clone()
-            .oneshot(Request::builder().uri(uri).body(Body::empty())?)
+            .oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(uri)
+                    .body(Body::empty())?,
+            )
             .await?;
     }
 
@@ -37,7 +47,12 @@ async fn requests_are_counted_by_route_template() -> Result<()> {
         body.contains("http_request_duration_seconds_bucket"),
         "{body}"
     );
-    // Unmatched paths are not counted: no unbounded label values.
+    // An unknown path or method is counted, but it is no label value: those must stay few.
+    assert!(
+        body.contains(r#"http_requests_total{method="other",route="unmatched",status="404"} 1"#),
+        "{body}"
+    );
     assert!(!body.contains("no-such-route"), "{body}");
+    assert!(!body.contains("BREW"), "{body}");
     Ok(())
 }
