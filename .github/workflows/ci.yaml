@@ -18,7 +18,7 @@ jobs:
   app-ci:
     permissions:
       contents: read
-    uses: bnidp/.github/.github/workflows/app-ci.yaml@b25b204861ca6dfc395914b43d5a5cd9f0c97429 # app-ci
+    uses: bnidp/.github/.github/workflows/app-ci.yaml@7f794cf5a56936dcc185f4f607ea346b0b09e38c # v0.3.0
 
   lint-workflows:
     permissions:
