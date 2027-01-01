@@ -8,7 +8,7 @@ rust = { version = "1.101.0", components = "clippy,rustfmt" }
 "aqua:mikefarah/yq" = "4.55.1"
 "aqua:jqlang/jq" = "1.8.2"
 "aqua:rhysd/actionlint" = "1.7.12"
-"aqua:zizmorcore/zizmor" = "1.33.1"
+"aqua:zizmorcore/zizmor" = "1.34.0"
 "aqua:koalaman/shellcheck" = "0.12.0"
 "aqua:evilmartians/lefthook" = "2.3.3"
 
